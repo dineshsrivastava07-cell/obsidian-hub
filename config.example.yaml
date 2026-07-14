@@ -1,0 +1,70 @@
+# Paths here are CONTAINER-side (see docker-compose volume mounts).
+timezone: Asia/Kolkata
+
+vault:
+  path: /vault
+  daily_folder: Daily
+  meetings_folder: Meetings
+  reviews_folder: Reviews
+  dashboard: Dashboard.md
+
+granola:
+  # cache-v6.json inside the mounted Granola dir (v6 as of 2026-07)
+  cache_file: /granola/cache-v6.json
+
+ollama:
+  enabled: true
+  base_url: http://host.docker.internal:11434
+  # the only local model in use on this machine (9.6 GB). Small/effective-4B:
+  # summaries and rollups come out terse, which suits a daily log.
+  model: gemma4:e4b
+
+linear:
+  api_key: ${LINEAR_API_KEY}
+  webhook_secret: ${LINEAR_WEBHOOK_SECRET}
+
+notion:
+  token: ${NOTION_TOKEN}
+  # database IDs whose pages should mirror in as tasks (data-source API handles the rest)
+  task_databases: []
+
+git:
+  # container-side repo paths under the mounted /code root
+  repos:
+    - /code/project-a
+    - /code/project-b
+  since: midnight
+  author: null            # e.g. "you@example.com" to filter to your commits
+
+pieces:
+  # Pieces long-term memory for the Work Summary section. Optional.
+  # Requires Pieces OS >= 12.4.0 running on the host, and (if enabled)
+  # `pip install pieces_os_client` in the image. Summarised locally by gemma4:e4b.
+  enabled: false
+  host: http://host.docker.internal:1000   # macOS/Windows port; Linux is 5323
+
+google:
+  # OAuth2 credentials — run setup_google_auth.py on the host once to generate token.json.
+  # Both files are mounted read-only into the container at /credentials/.
+  credentials_file: /credentials/credentials.json
+  token_file: /credentials/token.json
+  calendar:
+    enabled: true
+    calendar_id: primary    # or a specific calendar ID
+    max_events: 20
+  gmail:
+    enabled: true
+    email: diensh.srivastava@vmart.co.in
+    max_messages: 20
+    important_only: true    # set false to include all inbox messages
+  drive:
+    enabled: true
+    max_files: 20
+
+schedule:
+  morning: "30 6 * * *"       # scaffold daily note + first task pull + Calendar + Gmail
+  evening: "30 18 * * *"      # dev log + Drive activity + LLM rollup
+  weekly: "0 17 * * 5"        # Friday weekly review
+  tasks_interval_min: 30      # periodic task refresh
+  calendar_interval_min: 15   # Google Calendar refresh interval
+  granola_poll_sec: 90        # cache mtime poll

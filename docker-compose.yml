@@ -1,0 +1,27 @@
+services:
+  hub:
+    build:
+      context: .
+      args:
+        WITH_PIECES: "${WITH_PIECES:-false}"   # set true in .env to install the Pieces SDK
+    restart: unless-stopped          # Docker Desktop starts on login + restart policy -> survives reboot, no launchd
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      HUB_CONFIG: /app/config.yaml
+      # secrets come from .env (see .env.example); referenced via ${...} in config.yaml
+      LINEAR_API_KEY: ${LINEAR_API_KEY:-}
+      LINEAR_WEBHOOK_SECRET: ${LINEAR_WEBHOOK_SECRET:-}
+      NOTION_TOKEN: ${NOTION_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Docker Desktop provides this by default; harmless to keep. Reaches host Ollama.
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      # vault: read-write (managed sections are written here)
+      - ${VAULT_PATH}:/vault
+      # Granola cache: read-only
+      - ${HOME}/Library/Application Support/Granola:/granola:ro
+      # local git repos for the dev log (read-only). Adjust/extend as needed.
+      - ${CODE_ROOT:-${HOME}/code}:/code:ro
+      # Google OAuth credentials — rw so the library can refresh token.json
+      - ${HOME}/.config/obsidian-hub:/credentials
