@@ -141,6 +141,7 @@ class Vault:
         if not self.path(rel).exists():
             scaffold = (
                 f"# {date.strftime('%A, %d %B %Y')}\n\n"
+                "## Daily Brief\n\n<!-- hub:daily-brief:start -->\n_run daily-brief to populate_\n<!-- hub:daily-brief:end -->\n\n"
                 "## Focus\n\n\n"
                 "## Calendar\n\n<!-- hub:gcal:start -->\n_syncing…_\n<!-- hub:gcal:end -->\n\n"
                 "## Inbox\n\n<!-- hub:gmail:start -->\n_syncing…_\n<!-- hub:gmail:end -->\n\n"

@@ -25,3 +25,7 @@ services:
       - ${CODE_ROOT:-${HOME}/code}:/code:ro
       # Google OAuth credentials — rw so the library can refresh token.json
       - ${HOME}/.config/obsidian-hub:/credentials
+      # home-level git repos for dev log (claude-tier, dsr-ai-lab, etc.)
+      - ${HOME}:/home_ro:ro
+      # dsr-memory long_term DB — read-only for decision sync
+      - ${HOME}/.dsr-ai-lab/memory/long_term.db:/memory/long_term.db:ro

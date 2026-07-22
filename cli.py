@@ -25,6 +25,7 @@ OPS = {
     "work-summary": tasks.work_summary,
     "rollup": tasks.rollup,
     "weekly-review": tasks.weekly_review,
+    "daily-brief": tasks.daily_brief,
 }
 
 

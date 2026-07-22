@@ -76,6 +76,27 @@ class Ollama:
             dailies_markdown[:24000],
         )
 
+    def daily_brief(self, context: str) -> str:
+        """Synthesise a structured Daily Brief from all connected sources."""
+        return self._chat(
+            "You are a personal executive assistant. Produce a concise Daily Brief "
+            "with exactly these sections (use the emoji headers as shown):\n\n"
+            "### 🎯 Top Priorities\n"
+            "3–5 bullets: most urgent/important items inferred from the full context.\n\n"
+            "### 📅 Schedule\n"
+            "Each meeting on one line: time, title, one-line prep note if relevant.\n\n"
+            "### 📧 Action Emails\n"
+            "Only emails needing a reply or decision. Skip FYI, OTP, HR automated mails.\n\n"
+            "### 📁 Drive\n"
+            "Files that may need review or action today.\n\n"
+            "### 🛠 Dev & Projects\n"
+            "Coding tasks and open project items from git + tasks.\n\n"
+            "### ⚡ Quick Wins\n"
+            "Items clearable in under 5 minutes.\n\n"
+            "Rules: terse bullets only, no preamble, no section if data is empty.",
+            context[:16000],
+        )
+
     def condense(self, instruction: str, text: str) -> str:
         """Generic terse summarisation for arbitrary source text."""
         return self._chat(instruction, text[:14000])

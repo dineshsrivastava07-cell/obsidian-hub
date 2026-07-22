@@ -50,7 +50,7 @@ def _schedule() -> None:
     s = cfg.get("schedule", {})
     # morning scaffold + task pull + dashboard + Google sources
     scheduler.add_job(
-        lambda: (tasks.build_daily(cfg), tasks.sync_calendar(cfg), tasks.sync_gmail(cfg)),
+        lambda: (tasks.build_daily(cfg), tasks.sync_calendar(cfg), tasks.sync_gmail(cfg), tasks.daily_brief(cfg)),
         CronTrigger.from_crontab(s.get("morning", "30 6 * * *"), timezone=cfg.timezone),
         id="morning", replace_existing=True,
     )
@@ -82,6 +82,18 @@ def _schedule() -> None:
                       CronTrigger.from_crontab(s.get("weekly", "0 17 * * 5"),
                                                timezone=cfg.timezone),
                       id="weekly", replace_existing=True)
+    # DSR AI Lab: Ollama model inventory — hourly
+    scheduler.add_job(lambda: tasks.sync_dsr_lab(cfg),
+                      IntervalTrigger(minutes=int(s.get("dsr_lab_interval_min", 60))),
+                      id="dsr_lab", replace_existing=True)
+    # Decisions: sync from dsr-memory DB — every 6 hours
+    scheduler.add_job(lambda: tasks.sync_decisions(cfg),
+                      IntervalTrigger(minutes=int(s.get("decisions_interval_min", 360))),
+                      id="decisions", replace_existing=True)
+    # V-Mart IT Projects: Google Sheets sync — hourly
+    scheduler.add_job(lambda: tasks.sync_vmart_projects(cfg),
+                      IntervalTrigger(minutes=int(s.get("sheets_interval_min", 60))),
+                      id="vmart_projects", replace_existing=True)
 
 
 @app.on_event("startup")
@@ -90,6 +102,19 @@ def _startup() -> None:
     scheduler.start()
     _last_mtime["v"] = _granola.mtime()  # avoid reprocessing on boot
     log.info("scheduler started (tz=%s)", cfg.timezone)
+    # Seed on-startup so dashboards populate immediately after container restart
+    try:
+        tasks.sync_dsr_lab(cfg)
+    except Exception as e:
+        log.warning("startup sync_dsr_lab failed: %s", e)
+    try:
+        tasks.sync_decisions(cfg)
+    except Exception as e:
+        log.warning("startup sync_decisions failed: %s", e)
+    try:
+        tasks.sync_vmart_projects(cfg)
+    except Exception as e:
+        log.warning("startup sync_vmart_projects failed: %s", e)
 
 
 @app.get("/health")
@@ -127,6 +152,10 @@ def run_op(op: str) -> dict:
         "work_summary": tasks.work_summary,
         "rollup": tasks.rollup,
         "weekly_review": tasks.weekly_review,
+        "daily_brief": tasks.daily_brief,
+        "sync_dsr_lab": tasks.sync_dsr_lab,
+        "sync_decisions": tasks.sync_decisions,
+        "sync_vmart_projects": tasks.sync_vmart_projects,
     }.get(op)
     if not fn:
         raise HTTPException(status_code=404, detail="unknown op")
