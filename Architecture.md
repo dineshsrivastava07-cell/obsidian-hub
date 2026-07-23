@@ -1,6 +1,6 @@
 # Architecture — DSR AI Lab + Obsidian Hub
 
-> Last updated: 2026-07-22  
+> Last updated: 2026-07-23  
 > Node: MacBook Pro M5 (32 GB unified memory)
 
 ---
@@ -36,12 +36,12 @@
 ║   │  n8n  :5678      │                                                       ║
 ║   │                  │──GET /hub/context──▶ obsidian-hub OAuth               ║
 ║   │  6 workflows:    │                                                       ║
-║   │  Daily 07:00     │──POST /write_note──▶ DSR-Vault                       ║
-║   │  EOD   19:00     │                                                       ║
-║   │  Weekly Fri 17   │                                                       ║
-║   │  Fortnightly     │                                                       ║
-║   │  Monthly 1st     │                                                       ║
-║   │  Auto-Sync 30min │                                                       ║
+║   │  Daily  09:30    │──POST /write_note──▶ DSR-Vault                       ║
+║   │  EOD    15:00    │                                                       ║
+║   │  Weekly Fri 14   │                                                       ║
+║   │  Fortnight 14:30 │                                                       ║
+║   │  Monthly  09:30  │                                                       ║
+║   │  Auto-Sync 9-16  │                                                       ║
 ║   └──────────────────┘                                                       ║
 ║                                                                              ║
 ║   INTELLIGENCE LAYER                                                         ║
@@ -70,7 +70,7 @@
 ## 2. Data Flow — Daily Intelligence
 
 ```
-07:00 IST (weekdays)
+09:30 IST (weekdays)
      │
      ▼
 ┌─────────────┐
@@ -124,7 +124,7 @@
 
 ---
 
-## 3. Auto-Sync Flow (every 30 min, 07:00–20:00 IST)
+## 3. Auto-Sync Flow (every 30 min, 09:00–15:59 IST weekdays)
 
 ```
 n8n Auto-Sync Hub workflow
@@ -353,3 +353,95 @@ At-risk KPIs now surfaced in every n8n briefing via /hub/context
 | GitHub | `gh` CLI (dineshsrivastava07@gmail.com) | git operations only |
 
 **Identity rule:** `dinesh.srivastava@vmart.co.in` for all Google data cadences. `dineshsrivastava07@gmail.com` for Claude OAuth + GitHub only. Never cross these.
+
+---
+
+## 10. End-to-End Flow Diagram
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║              DSR AI Lab — End-to-End Automation Flow (IST Window: 09:30–16:00)      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+  EXTERNAL SOURCES                  SYNC LAYER                    KNOWLEDGE STORE
+  ─────────────                  ──────────────                  ───────────────
+  Google Calendar ──────────────▶┐
+  Gmail           ──────────────▶│  obsidian-hub :8000           DSR-Vault
+  Google Drive    ──────────────▶│  (Docker · restart: always)   ~/DSR-Vault/
+  Google Sheets   ──────────────▶│                               │
+  Granola cache   ──────────────▶│  OAuth: dinesh@vmart.co.in    │  01-Daily/
+  Linear / Notion ──────────────▶│                               │  Meetings/
+  Git commits     ──────────────▶│  cron jobs (IST):             │  Briefings/
+                                  │  09:30 morning scaffold ──────▶│  KPIs/FY27/
+  Ollama :11434                   │  15:00 evening rollup  ──────▶│  Dashboard.md
+  gemma4:e4b ◀───────────────────│  14:00 Fri weekly      ──────▶│
+  (summaries / AI)                │  +30min calendar/gmail        │
+                                  └───────────────────────────────┘
+                                           │  POST /hub/sync-all
+                                           ▼
+                                  GRAPH LAYER
+                                  ──────────
+                                  vault-graph-api :8088
+                                  (FastAPI · Docker)
+                                  │
+                                  │  watchdog → asyncio queue
+                                  │  nomic-embed-text 768d
+                                  │  pgvector upsert
+                                  │
+                                  ▼
+                                  PostgreSQL+pgvector :5433
+                                  nodes(path, type, embedding)
+                                  edges(src, dst, wikilink)
+                                  65 indexed notes (excl. _meta/)
+                                  │
+                          ┌───────┴────────────────────────┐
+                          │                                │
+                          ▼                                ▼
+                  GET /hub/context                GET /query?node_type=kpi
+                  (calendar+gmail+KPIs JSON)      (at-risk KPIs for briefing)
+
+  AUTOMATION LAYER                                       SCHEDULE (IST)
+  ────────────────                                       ──────────────
+  n8n :5678
+  │
+  ├── Daily Briefing ──▶ /hub/context + Ollama ──▶ Briefings/Daily/   09:30 Mon–Fri
+  ├── EOD Summary   ──▶ /hub/context + Ollama ──▶ Briefings/EOD/     15:00 Mon–Fri
+  ├── Weekly Digest ──▶ /hub/context + Ollama ──▶ Briefings/Weekly/  14:00 Fri
+  ├── Fortnightly   ──▶ /hub/context + Ollama ──▶ Briefings/Fortnight 14:30 Fri (alt)
+  ├── Monthly       ──▶ /hub/context + Ollama ──▶ Briefings/Monthly/  09:30 1st
+  └── Auto-Sync     ──▶ POST /hub/sync-all    ──▶ Dashboard refresh   */30 09–15 M–F
+
+  INTELLIGENCE LAYER (Claude Tier System)
+  ───────────────────────────────────────
+  Claude Brain T0 (Sonnet 4.6 · Anthropic OAuth)
+       │  Edit/Write/MultiEdit
+       ▼
+  intercept.py (PreToolUse hook)
+       │  tier-enforcer.classify() → score 1–10
+       │
+       ├── score 1–3  ──▶ T1  gemma4:e4b   (on-demand, ~8s)
+       ├── score 4–6  ──▶ T2  gemma4:26b   (always warm, ~90s)
+       ├── score 7–8  ──▶ T3  gemma4:26b + <|think|>  (~107s)
+       └── score 9–10 ──▶ T-CLOUD  qwen3-coder:480b-cloud
+                                   → fallback gemma4:31b-cloud
+       │
+       └──▶ audit.db ──▶ GET :8088/neural ──▶ Neural-Wiring.md (live Dataview)
+
+  MCP SERVERS (Claude Code · Claude Desktop)
+  ──────────────────────────────────────────
+  vault-mcp    ──  read/write/search vault notes
+  graph-mcp    ──  semantic search, graph neighbors, KPI queries
+  tier-enforcer──  task scoring, tier health, session start
+  dsr-memory   ──  long-term decisions + error fixes across sessions
+  dsr-planner  ──  architecture planning, phase decomposition
+  dsr-agent    ──  multi-agent orchestration
+  dsr-coder    ──  code scaffold, review checklist
+  dsr-integrator── E2E verification, QA review, RCA
+
+  CREDENTIAL MAP
+  ──────────────
+  dinesh.srivastava@vmart.co.in  →  Google OAuth (Calendar/Gmail/Drive/Sheets)
+  dineshsrivastava07@gmail.com   →  n8n login · Claude OAuth · GitHub
+  Anthropic OAuth                →  macOS Keychain (Claude Code-credentials)
+  Postgres                       →  ~/code/dsrailab/secrets/pg_password.txt
+```

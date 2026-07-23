@@ -121,14 +121,16 @@ curl -XPOST localhost:8000/run/weekly_review      # Friday digest
 
 All 6 workflows are active. Google data comes through `/hub/context` — no direct OAuth in n8n.
 
-| Workflow | Schedule (IST) | Output |
-|----------|---------------|--------|
-| Daily Briefing | 07:00 Mon–Fri | `Briefings/Daily/YYYY-MM-DD.md` |
-| EOD Summary | 19:00 Mon–Fri | `Briefings/EOD/YYYY-MM-DD.md` |
-| Weekly Digest | Fri 17:00 | `Briefings/Weekly/YYYY-Www.md` |
-| Fortnightly Update | Alt Fri 17:30 | `Briefings/Fortnightly/YYYY-MM-DD.md` |
-| Monthly Cadence | 1st of month 08:00 | `Briefings/Monthly/YYYY-MM.md` |
-| Auto-Sync Hub | Every 30 min 07–20 | Dashboard + Daily note refresh |
+| Workflow | Cron | Schedule (IST) | Output |
+|----------|------|---------------|--------|
+| Daily Briefing | `30 9 * * 1-5` | 09:30 Mon–Fri | `Briefings/Daily/YYYY-MM-DD.md` |
+| EOD Summary | `0 15 * * 1-5` | 15:00 Mon–Fri | `Briefings/EOD/YYYY-MM-DD.md` |
+| Weekly Digest | `0 14 * * 5` | Fri 14:00 | `Briefings/Weekly/YYYY-Www.md` |
+| Fortnightly Update | `30 14 * * 5` | Fri 14:30 | `Briefings/Fortnightly/YYYY-MM-DD.md` |
+| Monthly Cadence | `30 9 1 * *` | 1st of month 09:30 | `Briefings/Monthly/YYYY-MM.md` |
+| Auto-Sync Hub | `*/30 9-15 * * 1-5` | Every 30 min 09:00–15:59 | Dashboard + Daily note refresh |
+
+All schedules run within the **09:30–16:00 IST window** (weekdays).
 
 Briefing flow: `Trigger → Hub Context (GET /hub/context) + KPI Query + Project Query → Compose Prompt → Gemma4 (Ollama) → Write to Vault`
 
