@@ -16,7 +16,7 @@ from .sources import gitlog
 from .sources.google_calendar import GoogleCalendar, render_events_md
 from .sources.gmail import Gmail, render_messages_md
 from .sources.google_drive import GoogleDrive, render_files_md
-from .sources.granola import GranolaCache
+from .sources.granola import GranolaCache, GranolaAPI
 from .sources.linear import Linear
 from .sources.notion import Notion
 from .vault import Vault
@@ -183,8 +183,16 @@ def apply_task_webhook(cfg: Config, task: dict) -> None:
 def sync_meetings(cfg: Config, date: dt.date | None = None) -> int:
     date = date or _today(cfg)
     v = _vault(cfg)
-    cache = GranolaCache(cfg.get("granola.cache_file"))
-    meetings = cache.meetings_on(date)
+    # Try cloud API first (v6+); fall back to local cache if it returns nothing
+    api = GranolaAPI(
+        supabase_file=cfg.get("granola.supabase_file"),
+        token_cache_file=cfg.get("granola.token_cache_file"),
+        workspace_id=cfg.get("granola.workspace_id"),
+    )
+    meetings = api.meetings_on(date)
+    if not meetings:
+        cache = GranolaCache(cfg.get("granola.cache_file"))
+        meetings = cache.meetings_on(date)
     if not meetings:
         return 0
 
