@@ -2,8 +2,6 @@
 
 Runs as one long-lived container (OrbStack, restart: unless-stopped) so it
 survives reboots without a launchd/LaunchAgent. macOS file-system events do
-not cross the OrbStack VM boundary reliably, so Granola is picked up by polling
-the cache file's mtime rather than fsevents.
 """
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ from fastapi import FastAPI, Header, HTTPException, Request
 
 from . import tasks
 from .config import Config
-from .sources.granola import GranolaCache
 from .sources.linear import Linear
 
 logging.basicConfig(level=logging.INFO,
@@ -31,20 +28,6 @@ cfg = Config.load(CONFIG_PATH)
 
 app = FastAPI(title="Obsidian Hub")
 scheduler = BackgroundScheduler(timezone=cfg.timezone)
-
-_granola = GranolaCache(cfg.get("granola.cache_file"))
-_last_mtime = {"v": 0.0}
-
-
-def _poll_granola() -> None:
-    mt = _granola.mtime()
-    if mt > _last_mtime["v"]:
-        _last_mtime["v"] = mt
-        try:
-            tasks.sync_meetings(cfg)
-        except Exception as e:  # noqa: BLE001
-            log.exception("granola sync error: %s", e)
-
 
 def _schedule() -> None:
     s = cfg.get("schedule", {})
@@ -58,10 +41,6 @@ def _schedule() -> None:
     scheduler.add_job(lambda: tasks.sync_tasks(cfg),
                       IntervalTrigger(minutes=int(s.get("tasks_interval_min", 30))),
                       id="tasks", replace_existing=True)
-    # granola cache polling
-    scheduler.add_job(_poll_granola,
-                      IntervalTrigger(seconds=int(s.get("granola_poll_sec", 90))),
-                      id="granola", replace_existing=True)
     # Google Calendar refresh every 15 min
     scheduler.add_job(lambda: tasks.sync_calendar(cfg),
                       IntervalTrigger(minutes=int(s.get("calendar_interval_min", 15))),
@@ -100,7 +79,6 @@ def _schedule() -> None:
 def _startup() -> None:
     _schedule()
     scheduler.start()
-    _last_mtime["v"] = _granola.mtime()  # avoid reprocessing on boot
     log.info("scheduler started (tz=%s)", cfg.timezone)
     # Seed on-startup so dashboards populate immediately after container restart
     try:
@@ -144,7 +122,6 @@ def run_op(op: str) -> dict:
         "build_daily": tasks.build_daily,
         "build_dashboard": tasks.build_dashboard,
         "sync_tasks": tasks.sync_tasks,
-        "sync_meetings": tasks.sync_meetings,
         "sync_calendar": tasks.sync_calendar,
         "sync_gmail": tasks.sync_gmail,
         "sync_drive": tasks.sync_drive,

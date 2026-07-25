@@ -8,10 +8,6 @@ vault:
   reviews_folder: Reviews
   dashboard: Dashboard.md
 
-granola:
-  # cache-v6.json inside the mounted Granola dir (v6 as of 2026-07)
-  cache_file: /granola/cache-v6.json
-
 ollama:
   enabled: true
   base_url: http://host.docker.internal:11434
@@ -67,4 +63,3 @@ schedule:
   weekly: "0 17 * * 5"        # Friday weekly review
   tasks_interval_min: 30      # periodic task refresh
   calendar_interval_min: 15   # Google Calendar refresh interval
-  granola_poll_sec: 90        # cache mtime poll

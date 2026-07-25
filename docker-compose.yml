@@ -19,8 +19,6 @@ services:
       - ./config.yaml:/app/config.yaml:ro
       # vault: read-write (managed sections are written here)
       - ${VAULT_PATH}:/vault
-      # Granola cache: read-only
-      - ${HOME}/Library/Application Support/Granola:/granola:ro
       # local git repos for the dev log (read-only). Adjust/extend as needed.
       - ${CODE_ROOT:-${HOME}/code}:/code:ro
       # Google OAuth credentials — rw so the library can refresh token.json

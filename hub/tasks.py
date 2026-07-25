@@ -16,7 +16,6 @@ from .sources import gitlog
 from .sources.google_calendar import GoogleCalendar, render_events_md
 from .sources.gmail import Gmail, render_messages_md
 from .sources.google_drive import GoogleDrive, render_files_md
-from .sources.granola import GranolaCache, GranolaAPI
 from .sources.linear import Linear
 from .sources.notion import Notion
 from .vault import Vault
@@ -177,73 +176,6 @@ def apply_task_webhook(cfg: Config, task: dict) -> None:
     # Simplest correct behaviour: re-pull the full task list so ordering and
     # completion stay consistent. Cheap enough for a personal workspace.
     sync_tasks(cfg)
-
-
-# ------------------------------------------------------------- meetings sync
-def sync_meetings(cfg: Config, date: dt.date | None = None) -> int:
-    date = date or _today(cfg)
-    v = _vault(cfg)
-    # Try cloud API first (v6+); fall back to local cache if it returns nothing
-    api = GranolaAPI(
-        supabase_file=cfg.get("granola.supabase_file"),
-        token_cache_file=cfg.get("granola.token_cache_file"),
-        workspace_id=cfg.get("granola.workspace_id"),
-    )
-    meetings = api.meetings_on(date)
-    if not meetings:
-        cache = GranolaCache(cfg.get("granola.cache_file"))
-        meetings = cache.meetings_on(date)
-    if not meetings:
-        return 0
-
-    rel = v.ensure_daily_note(date, cfg.get("vault.daily_folder", "Daily"))
-    enrich = None
-    if cfg.get("ollama.enabled", True):
-        enrich = Ollama(cfg.ollama_base, cfg.ollama_model)
-
-    blocks: list[str] = []
-    all_actions: list[dict] = []
-    for m in meetings:
-        summary = m.notes_md
-        if enrich and (m.notes_md or m.transcript):
-            try:
-                summary = enrich.summarize_meeting(m.title, m.notes_md, m.transcript)
-                all_actions += [
-                    {**a, "meeting": m.title}
-                    for a in enrich.extract_actions(m.title, m.notes_md, m.transcript)
-                ]
-            except Exception as e:  # noqa: BLE001
-                log.warning("enrichment failed for %s: %s", m.title, e)
-
-        people = f" — {', '.join(m.attendees)}" if m.attendees else ""
-        blocks.append(f"### {m.title}{people}\n{summary or '_no notes_'}")
-
-        # one durable meeting note per meeting, linked from the daily note
-        note_rel = f"{cfg.get('vault.meetings_folder', 'Meetings')}/{date.isoformat()} {_safe(m.title)}.md"
-        v.write(note_rel, f"# {m.title}\n\n{m.notes_md}\n")
-        v.merge_frontmatter(note_rel, {
-            "type": "meeting", "date": date.isoformat(),
-            "attendees": m.attendees, "tags": ["meeting"],
-        })
-
-    v.upsert_section(rel, "meetings", "\n\n".join(blocks),
-                     heading="Meetings", heading_level=2)
-
-    if all_actions:
-        lines = [
-            f"- [ ] {a['task']}"
-            + (f" (@{a['owner']})" if a.get("owner") else "")
-            + (f" \U0001F4C5 {a['due']}" if a.get("due") else "")
-            + f"  _{a['meeting']}_"
-            for a in all_actions
-        ]
-        v.upsert_section(rel, "meeting-actions", "\n".join(lines),
-                         heading="Action Items", heading_level=2)
-
-    if enrich:
-        enrich.close()
-    log.info("synced %d meetings, %d actions", len(meetings), len(all_actions))
-    return len(meetings)
 
 
 # ----------------------------------------------------------------- dev log

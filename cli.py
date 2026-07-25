@@ -17,7 +17,6 @@ OPS = {
     "build-daily": tasks.build_daily,
     "build-dashboard": tasks.build_dashboard,
     "sync-tasks": tasks.sync_tasks,
-    "sync-meetings": tasks.sync_meetings,
     "sync-calendar": tasks.sync_calendar,
     "sync-gmail": tasks.sync_gmail,
     "sync-drive": tasks.sync_drive,

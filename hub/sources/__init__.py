@@ -1,1 +1,1 @@
-"""Data sources: granola, linear, notion, gitlog."""
+"""Data sources: linear, notion, gitlog, google."""
