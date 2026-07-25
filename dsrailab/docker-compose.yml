@@ -1,0 +1,58 @@
+version: "3.9"
+
+# dsrailab stack — vault-postgres (pgvector) + graph-api
+# n8n is already running separately (port 5678).
+# Start: docker compose up -d --build
+# Logs:  docker compose logs -f
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: vault-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vaultgraph
+      POSTGRES_USER: vaultgraph
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    volumes:
+      - vault_pg_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    secrets:
+      - pg_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vaultgraph -d vaultgraph"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  graph-api:
+    build: ./graph-api
+    container_name: vault-graph-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://vaultgraph:${PG_PASSWORD}@postgres:5432/vaultgraph
+      VAULT_PATH: /vault
+      EMBEDDING_ENDPOINT: http://host.docker.internal:11434
+      EMBEDDING_MODEL: nomic-embed-text
+      AUDIT_DB_PATH: /audit/audit.db
+    volumes:
+      - ${OBSIDIAN_VAULT_PATH:-/Users/dsr-ai-lab/DSR-Vault}:/vault
+      - /Users/dsr-ai-lab/.dsr-ai-lab:/audit:ro
+    ports:
+      - "127.0.0.1:8088:8088"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib<0xC2><0xA0>urllib.request.urlopen('http://localhost:8088/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  vault_pg_data:
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password.txt
